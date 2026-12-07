@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14141a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="الاستوديو">
+<title>استوديو الشورتس</title>
+<style>
+  :root {
+    --bg: #14141a; --card: #1e1e27; --card2: #262632; --line: #33334a;
+    --text: #ececf2; --muted: #9a9ab0; --accent: #f5b544; --accent-ink: #1a1405;
+    --danger: #ef6b6b; --ok: #5fd39a; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Sans Arabic", sans-serif;
+    font-size: 16px; line-height: 1.6; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px 12px 120px; }
+  header.top { position: sticky; top: 0; z-index: 5; background: rgba(20,20,26,.94);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+    padding-top: env(safe-area-inset-top); }
+  header.top .in { max-width: 760px; margin: 0 auto; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+  header.top h1 { font-size: 18px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--card2); color: var(--muted); white-space: nowrap; }
+  .badge.warn { background: #3a2c10; color: var(--accent); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 12px 0; }
+  .card.sub { background: var(--card2); margin: 10px 0; }
+  .card.note { border-color: #5a4720; background: #241d0e; }
+  h2 { font-size: 17px; margin: 18px 4px 6px; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  p { margin: 6px 0; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px; }
+  textarea { min-height: 70px; resize: vertical; }
+  .ltr { direction: ltr; text-align: left; font-size: 15px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer;
+    background: var(--card2); color: var(--text); min-height: 44px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  button.danger { color: var(--danger); }
+  button.small { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+  button.wide { width: 100%; }
+  button:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  .row > .auto { flex: 0 0 auto; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { flex: 0 0 auto; padding: 8px 14px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); min-height: 40px; }
+  .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .list-item { display: block; width: 100%; text-align: right; }
+  .list-item .t { font-weight: 700; }
+  .shot-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .shot-head .n { background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 8px; padding: 0 8px; font-size: 14px; }
+  .shot-head .meta { flex: 1; color: var(--muted); font-size: 13px; }
+  .anim { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #183326; color: var(--ok); }
+  .dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 8px 0; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+  .dl textarea { grid-column: 1 / -1; min-height: 52px; }
+  details > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 6px 0; }
+  .savebar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; background: rgba(20,20,26,.96);
+    border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .savebar .in { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  .savebar .status { flex: 1; font-size: 14px; color: var(--muted); }
+  .overlay { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.72); display: flex;
+    align-items: center; justify-content: center; padding: 24px; text-align: center; }
+  .overlay .box { background: var(--card); border-radius: var(--radius); padding: 24px; max-width: 340px; }
+  #overlayText { white-space: pre-line; }
+  .spinner { width: 40px; height: 40px; border: 4px solid var(--line); border-top-color: var(--accent);
+    border-radius: 50%; margin: 0 auto 14px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .modal { position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal .box { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; max-width: 380px; width: 100%; }
+  .toast { position: fixed; z-index: 30; bottom: calc(90px + env(safe-area-inset-bottom)); left: 12px; right: 12px; max-width: 736px; margin: 0 auto;
+    background: var(--danger); color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 15px; }
+  .toast.ok { background: #1d6b46; }
+  .hidden { display: none !important; }
+  .regen { margin-top: 8px; }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <button id="backBtn" class="small auto hidden" aria-label="رجوع">→</button>
+  <h1 id="pageTitle">استوديو الشورتس</h1>
+  <span id="modeBadge" class="badge"></span>
+  <button id="settingsBtn" class="small auto" aria-label="الإعدادات">⚙︎</button>
+</div></header>
+<main id="app"><p class="muted">جاري التحميل…</p></main>
+<div id="savebar" class="savebar hidden"><div class="in">
+  <span id="saveStatus" class="status"></span>
+  <button id="exportBtn" class="small auto">نسخة احتياطية</button>
+  <button id="saveBtn" class="primary auto">حفظ</button>
+</div></div>
+<div id="overlay" class="overlay hidden"><div class="box"><div class="spinner"></div><div id="overlayText"></div></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+"use strict";
+{
+// =====================================================================
+// 1) إعدادات اللهجات والأنواع
+// =====================================================================
+const DIALECTS = {
+  iraqi: { label: "عراقية", instruction:
+    "Write ALL dialogue and narration in natural Iraqi Arabic (Baghdadi) dialect, as people really speak. " +
+    "Use Iraqi words and spelling where natural (e.g. شلونك، هسه، ماكو، اكو، شكو، گال، چان، هيچ، ليش، وين، شنو، اريد، يمه، يابه). " +
+    "Use the letters گ and چ where Iraqis pronounce them. " +
+    "Add tashkeel (diacritics) ONLY on words whose pronunciation would be ambiguous for a text-to-speech engine; leave the rest unvoweled." },
+  gulf: { label: "بيضاء / خليجية", instruction:
+    "Write ALL dialogue and narration in 'white' Gulf Arabic: a light, widely understood Gulf dialect " +
+    "(e.g. وش، ليش، الحين، زين، يبي، وايد) that any Arab viewer can follow. Avoid heavy local slang. " +
+    "Add tashkeel ONLY on words whose pronunciation would be ambiguous for a text-to-speech engine." },
+  fusha: { label: "فصحى", instruction:
+    "Write ALL dialogue and narration in clear, modern standard Arabic (فصحى), simple and dramatic, not archaic. " +
+    "Add FULL tashkeel (diacritics) to every word of dialogue and narration so a text-to-speech engine pronounces it correctly." },
+};
+const KINDS = { drama: "حلقة دراما", ad: "إعلان" };
+const DIALECT_LABELS = Object.fromEntries(Object.entries(DIALECTS).map(([k, v]) => [k, v.label]));
+const DEFAULT_MODEL = "claude-sonnet-5-5";
+
+// =====================================================================
+// 2) كتابة التعليمات للموديل (prompts)
+// =====================================================================
+const SHOT_SCHEMA = `{
+  "duration_sec": 4,
+  "camera": "close-up | medium shot | wide shot | over-the-shoulder | two-shot | ...",
+  "visual_prompt_en": "self-contained English image prompt, vertical 9:16 framing",
+  "characters": ["exact character names that appear"],
+  "dialogue": [{"character": "exact name", "line": "Arabic line"}],
+  "narration": "Arabic voice-over or empty string",
+  "on_screen_text": "short Arabic text overlay or empty string",
+  "sfx": "short description of sound effect or empty string",
+  "animate": false
+}`;
+const SCRIPT_SCHEMA = `{
+  "title": "Arabic title",
+  "logline": "one Arabic sentence",
+  "music_mood": "short Arabic description of background music",
+  "characters": [
+    {"name": "Arabic name", "role": "Arabic: role, age",
+     "visual_description_en": "precise, fixed English appearance: age, face, hair, skin, clothing",
+     "voice_notes": "Arabic: voice gender, age, tone"}
+  ],
+  "scenes": [
+    {"title": "Arabic", "location": "Arabic", "time_of_day": "Arabic", "summary": "Arabic",
+     "shots": [ ${SHOT_SCHEMA} ]}
+  ]
+}`;
+const BASE_RULES = `You are the head writer and director of a vertical short-video (9:16) studio for YouTube Shorts and TikTok, targeting Arab audiences.
+
+Rules:
+- Hook the viewer in the first 3 seconds (first shot must grab attention).
+- Each shot lasts 2-6 seconds. Dialogue lines must be short enough to be spoken within their shot's duration (about 2-3 Arabic words per second).
+- Mark "animate": true ONLY on the most important ~25% of shots (strong motion or emotional peak); all others stay still images with slow pan/zoom.
+- "visual_prompt_en" must be self-contained: repeat each visible character's key appearance traits from their visual description every time, plus setting, lighting, emotion, camera framing. No text, letters, logos or captions inside the image.
+- Characters' visual descriptions are fixed and must never change between shots.
+- Stay culturally appropriate for a general Arab audience.
+- Respect the writer's notes exactly: their characters, names, style and plot points come first. Build an original story; avoid generic, template-like plots.
+- Output ONLY valid JSON, no markdown, no comments, no extra text.`;
+const KIND_RULES = {
+  drama: "This is a drama episode. Build tension and end on a cliffhanger or strong emotional beat that makes viewers want the next episode.",
+  ad: "This is a short advertisement for a local business, product or website. Show the product/place attractively, state the offer clearly, and end with a clear call to action (address, phone, or link exactly as given). Never invent prices, addresses, phone numbers or claims the client did not give. Characters are optional.",
+};
+
+const stripIds = (o) => Array.isArray(o) ? o.map(stripIds)
+  : (o && typeof o === "object") ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== "id").map(([k, v]) => [k, stripIds(v)])) : o;
+const J = (o) => JSON.stringify(o);
+
+function systemPrompt(p) {
+  return [BASE_RULES, KIND_RULES[p.kind] || KIND_RULES.drama, "Dialect: " + (DIALECTS[p.dialect] || DIALECTS.iraqi).instruction].join("\n\n");
+}
+function scriptUserPrompt(p) {
+  const parts = [`Target total duration: about ${p.duration_sec || 60} seconds.`, `The idea:\n${(p.idea || "").trim()}`];
+  if ((p.notes || "").trim()) parts.push(`Writer's notes (characters, style, must-haves):\n${p.notes.trim()}`);
+  if ((p.previous_summary || "").trim()) parts.push(`Summary of previous episodes (keep continuity):\n${p.previous_summary.trim()}`);
+  parts.push("Return JSON exactly in this shape:\n" + SCRIPT_SCHEMA);
+  return parts.join("\n\n");
+}
+function storyContext(p) {
+  const chars = (p.characters || []).map((c) => ({ name: c.name, visual_description_en: c.visual_description_en || "" }));
+  const outline = (p.scenes || []).map((s) => ({ title: s.title, summary: s.summary || "" }));
+  return `Story title: ${p.title || ""}\nLogline: ${p.logline || ""}\nCharacters: ${J(chars)}\nScene outline: ${J(outline)}`;
+}
+function sceneUserPrompt(p, scene, instruction) {
+  return storyContext(p) + "\n\nRewrite ONLY this scene, keeping it consistent with the rest of the story:\n" + J(stripIds(scene)) +
+    `\n\nWriter's instruction: ${instruction || "Make it stronger and more engaging."}` +
+    "\n\nReturn ONLY the scene as JSON with keys title, location, time_of_day, summary, shots (each shot in this shape):\n" + SHOT_SCHEMA;
+}
+function shotUserPrompt(p, scene, i, instruction) {
+  const sh = scene.shots;
+  return storyContext(p) +
+    `\n\nScene: ${scene.title} — ${scene.summary || ""} (${scene.location || ""}, ${scene.time_of_day || ""})` +
+    `\nPrevious shot: ${J(i > 0 ? stripIds(sh[i - 1]) : null)}` +
+    `\nNext shot: ${J(i + 1 < sh.length ? stripIds(sh[i + 1]) : null)}` +
+    `\n\nRewrite ONLY this shot:\n${J(stripIds(sh[i]))}` +
+    `\n\nWriter's instruction: ${instruction || "Improve it."}` +
+    "\n\nReturn ONLY the shot as JSON in this shape:\n" + SHOT_SCHEMA;
+}
+
+// =====================================================================
+// 3) قراءة وتنظيف رد الموديل
+// =====================================================================
+function parseJSON(text) {
+  text = String(text || "").trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) text = fence[1].trim();
+  try { return JSON.parse(text); } catch {}
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a !== -1 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch {} }
+  throw new Error("رد الموديل مو بصيغة صحيحة. جرب مرة ثانية.");
+}
+const newId = () => Math.random().toString(16).slice(2, 10) + Date.now().toString(16).slice(-4);
+const str = (v) => typeof v === "string" ? v.trim() : "";
+
+function normShot(r) {
+  r = r && typeof r === "object" ? r : {};
+  let d = Number(r.duration_sec); if (!isFinite(d)) d = 4;
+  return {
+    id: newId(),
+    duration_sec: Math.max(1, Math.min(10, Math.round(d * 10) / 10)),
+    camera: str(r.camera),
+    visual_prompt_en: str(r.visual_prompt_en),
+    characters: (Array.isArray(r.characters) ? r.characters : []).filter((c) => typeof c === "string"),
+    dialogue: (Array.isArray(r.dialogue) ? r.dialogue : [])
+      .filter((x) => x && typeof x === "object" && str(x.line))
+      .map((x) => ({ character: str(x.character), line: str(x.line) })),
+    narration: str(r.narration),
+    on_screen_text: str(r.on_screen_text),
+    sfx: str(r.sfx),
+    animate: !!r.animate,
+  };
+}
+function normScene(r) {
+  r = r && typeof r === "object" ? r : {};
+  const shots = (Array.isArray(r.shots) ? r.shots : []).map(normShot);
+  if (!shots.length) throw new Error("المشهد طلع بدون لقطات. جرب مرة ثانية.");
+  return { id: newId(), title: str(r.title) || "مشهد", location: str(r.location), time_of_day: str(r.time_of_day), summary: str(r.summary), shots };
+}
+function normScript(r) {
+  if (!r || typeof r !== "object") throw new Error("رد الموديل مو بصيغة صحيحة.");
+  const characters = (Array.isArray(r.characters) ? r.characters : [])
+    .filter((c) => c && str(c.name))
+    .map((c) => ({ id: newId(), name: str(c.name), role: str(c.role), visual_description_en: str(c.visual_description_en), voice_notes: str(c.voice_notes) }));
+  const scenes = (Array.isArray(r.scenes) ? r.scenes : []).map(normScene);
+  if (!scenes.length) throw new Error("السيناريو طلع بدون مشاهد. جرب مرة ثانية.");
+  return { title: str(r.title), logline: str(r.logline), music_mood: str(r.music_mood), characters, scenes };
+}
+
+// =====================================================================
+// 4) الاتصال بـ Claude (أو الوضع التجريبي)
+// =====================================================================
+const settings = {
+  get key() { return storeGet("anthropic_key"); },
+  get model() { return storeGet("claude_model") || DEFAULT_MODEL; },
+  get mock() { return !this.key; },
+};
+
+function friendlyError(status, body) {
+  const low = (body || "").toLowerCase();
+  if (status === 401) return "مفتاح Claude API غلط. راجعه بالإعدادات ⚙︎";
+  if (low.includes("credit balance") || status === 402) return "رصيد Claude API خلص. اشحن من console.anthropic.com";
+  if (status === 404 || (low.includes("model") && low.includes("not") && low.includes("found"))) return "اسم الموديل غلط أو مو متوفر لحسابك. راجعه بالإعدادات ⚙︎";
+  if (status === 429) return "طلبات هواية بوقت قصير. انتظر دقيقة وجرب مرة ثانية.";
+  if ([500, 503, 529].includes(status)) return "سيرفر Claude مشغول هسه. جرب بعد شوية.";
+  return `خطأ من Claude API (رمز ${status}): ${String(body).slice(0, 300)}`;
+}
+
+async function callClaude(system, user, task, maxTokens = 12000) {
+  if (settings.mock) return mockReply(task);
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": settings.key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ model: settings.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
+    });
+  } catch (e) {
+    throw new Error("ما گدرت أتصل بـ Claude. تأكد من الإنترنت، ولا تطلع من الصفحة وهو يكتب.");
+  }
+  const body = await res.text();
+  if (!res.ok) throw new Error(friendlyError(res.status, body));
+  const data = JSON.parse(body);
+  if (data.stop_reason === "max_tokens" && task !== "ping") throw new Error("الرد انقطع لأنه طويل. جرب مدة أقصر.");
+  return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+}
+
+const MOCK = {
+  title: "الرسالة الأخيرة (تجريبي)",
+  logline: "سارة تلگه رسالة غريبة بتليفون أبوها المتوفي، ترجعها لسر قديم بالعائلة.",
+  music_mood: "غموض هادئ، بيانو وأوتار خفيفة",
+  characters: [
+    { name: "سارة", role: "البطلة، طالبة جامعية عمرها 22", visual_description_en: "22-year-old Iraqi woman, shoulder-length dark brown hair, warm brown eyes, olive skin, wearing a beige cardigan over a white shirt", voice_notes: "صوت أنثوي شاب، هادئ بس قلق" },
+    { name: "أم سارة", role: "الأم، عمرها 50", visual_description_en: "50-year-old Iraqi woman, black hijab, kind tired face, dark green dress", voice_notes: "صوت أنثوي ناضج، حنون" },
+  ],
+  scenes: [
+    { title: "التليفون القديم", location: "غرفة نوم قديمة ببغداد", time_of_day: "ليل", summary: "سارة ترتب أغراض أبوها وتلگه تليفونه يشتغل.",
+      shots: [
+        { duration_sec: 3, camera: "close-up", visual_prompt_en: "Close-up of an old cracked phone screen lighting up on a wooden desk in a dim bedroom, vertical 9:16, cinematic", characters: [], dialogue: [], narration: "", on_screen_text: "", sfx: "رجفة تليفون", animate: true },
+        { duration_sec: 4, camera: "medium shot", visual_prompt_en: "22-year-old Iraqi woman, shoulder-length dark brown hair, beige cardigan, holding an old phone, shocked expression, dim warm lamp light, vertical 9:16", characters: ["سارة"], dialogue: [{ character: "سارة", line: "شلون يشتغل؟ هذا مطفي من سنة!" }], narration: "", on_screen_text: "", sfx: "", animate: false },
+      ] },
+    { title: "الأم تعرف", location: "مطبخ البيت", time_of_day: "ليل", summary: "سارة تسأل أمها، والأم تخاف.",
+      shots: [
+        { duration_sec: 4, camera: "two-shot", visual_prompt_en: "Young Iraqi woman with dark brown hair showing a phone to a 50-year-old woman in black hijab in a traditional kitchen, tense mood, vertical 9:16", characters: ["سارة", "أم سارة"],
+          dialogue: [{ character: "سارة", line: "يمه، منو هذا اللي دز رسالة لبابا؟" }, { character: "أم سارة", line: "انطيني التليفون… هسه." }], narration: "", on_screen_text: "يتبع…", sfx: "", animate: true },
+      ] },
+  ],
+};
+async function mockReply(task) {
+  await new Promise((r) => setTimeout(r, 600));
+  if (task === "script") return J(MOCK);
+  if (task === "scene") return J({ ...MOCK.scenes[0], title: MOCK.scenes[0].title + " (نسخة جديدة)" });
+  if (task === "shot") return "```json\n" + J({ ...MOCK.scenes[0].shots[1], dialogue: [{ character: "سارة", line: "هاي مو أول مرة يصير هيچ… أكو شي غلط." }] }) + "\n```";
+  if (task === "ping") return "ok";
+  throw new Error(task);
+}
+
+// =====================================================================
+// 5) الحفظ داخل المتصفح (IndexedDB)
+// =====================================================================
+function storeGet(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
+function storeSet(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} }
+
+const db = (() => {
+  let dbp = null, fallback = null;
+  const open = () => dbp || (dbp = new Promise((resolve, reject) => {
+    try {
+      const req = indexedDB.open("shorts-studio", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("projects", { keyPath: "id" });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    } catch (e) { reject(e); }
+  }).catch(() => { fallback = new Map(); return null; }));
+  const tx = async (mode, fn) => {
+    const d = await open();
+    if (!d) return fn(null);
+    return new Promise((resolve, reject) => {
+      const t = d.transaction("projects", mode), st = t.objectStore("projects");
+      const r = fn(st);
+      t.oncomplete = () => resolve(r && "result" in r ? r.result : undefined);
+      t.onerror = () => reject(t.error || new Error("ما گدرت أحفظ"));
+    });
+  };
+  return {
+    all: () => tx("readonly", (st) => st ? st.getAll() : { result: [...fallback.values()] }),
+    get: (id) => tx("readonly", (st) => st ? st.get(id) : { result: fallback.get(id) }),
+    put: (p) => tx("readwrite", (st) => st ? st.put(p) : (fallback.set(p.id, p), null)),
+    del: (id) => tx("readwrite", (st) => st ? st.delete(id) : (fallback.delete(id), null)),
+    isMemoryOnly: () => !!fallback,
+  };
+})();
+
+const store = {
+  async list() {
+    const all = (await db.all()) || [];
+    return all.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+  },
+  async get(id) { const p = await db.get(id); if (!p) throw new Error("المشروع مو موجود"); return p; },
+  async save(p) { p.updated_at = Date.now(); await db.put(JSON.parse(J(p))); return p; },
+  async create(fields) {
+    return this.save({ id: newId(), created_at: Date.now(), title: "", logline: "", music_mood: "", characters: [], scenes: [], ...fields });
+  },
+  del: (id) => db.del(id),
+};
+
+// =====================================================================
+// 6) عمليات السيناريو
+// =====================================================================
+function findIdx(items, id, label) { const i = items.findIndex((x) => x.id === id); if (i < 0) throw new Error(label + " مو موجود"); return i; }
+
+async function generateScript(p) {
+  const text = await callClaude(systemPrompt(p), scriptUserPrompt(p), "script");
+  Object.assign(p, normScript(parseJSON(text)));
+  return store.save(p);
+}
+async function regenerateScene(p, sid, instruction) {
+  const i = findIdx(p.scenes, sid, "المشهد");
+  const text = await callClaude(systemPrompt(p), sceneUserPrompt(p, p.scenes[i], instruction), "scene", 6000);
+  const s = normScene(parseJSON(text)); s.id = sid; p.scenes[i] = s;
+  return store.save(p);
+}
+async function regenerateShot(p, sid, shid, instruction) {
+  const scene = p.scenes[findIdx(p.scenes, sid, "المشهد")];
+  const i = findIdx(scene.shots, shid, "اللقطة");
+  const text = await callClaude(systemPrompt(p), shotUserPrompt(p, scene, i, instruction), "shot", 2000);
+  const s = normShot(parseJSON(text)); s.id = shid; scene.shots[i] = s;
+  return store.save(p);
+}
+
+// للاختبار فقط
+window.__core = { parseJSON, normShot, normScript, systemPrompt, scriptUserPrompt, shotUserPrompt, store };
+
+// =====================================================================
+// 7) الواجهة
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+const app = $("app");
+let project = null, dirty = false;
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "value") el.value = v;
+    else if (k === "checked") el.checked = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+function toast(msg, ok = false) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast" + (ok ? " ok" : "");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ok ? 2200 : 7000);
+}
+function busy(msg) { $("overlayText").textContent = msg || ""; $("overlay").classList.toggle("hidden", !msg); }
+// بديل confirm() بنافذة داخل الصفحة
+function ask(message, yes = "نعم", no = "لا") {
+  return new Promise((resolve) => {
+    const close = (v) => { m.remove(); resolve(v); };
+    const m = h("div", { class: "modal" }, h("div", { class: "box" },
+      h("p", {}, message),
+      h("div", { class: "row", style: "margin-top:14px" },
+        h("button", { class: "primary", onclick: () => close(true) }, yes),
+        h("button", { onclick: () => close(false) }, no))));
+    document.body.append(m);
+  });
+}
+function markDirty() { dirty = true; $("saveStatus").textContent = "أكو تعديلات ما محفوظة"; }
+function bindText(obj, key, attrs = {}, multiline = true) {
+  return h(multiline ? "textarea" : "input", { ...attrs, value: obj[key] || "", oninput: (e) => { obj[key] = e.target.value; markDirty(); } });
+}
+const fmtSec = (s) => (Math.round(s * 10) / 10) + " ثانية";
+const totalDuration = () => project.scenes.reduce((a, s) => a + s.shots.reduce((b, sh) => b + Number(sh.duration_sec || 0), 0), 0);
+
+window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+function updateBadge() {
+  const b = $("modeBadge");
+  if (settings.mock) { b.textContent = "وضع تجريبي"; b.className = "badge warn"; }
+  else { b.textContent = "Claude متصل"; b.className = "badge"; }
+}
+function setHeader(title, back) {
+  $("pageTitle").textContent = title;
+  $("backBtn").classList.toggle("hidden", !back);
+  $("backBtn").onclick = back || null;
+  $("savebar").classList.toggle("hidden", !project);
+  updateBadge();
+}
+async function leaveProject() {
+  if (dirty && !(await ask("أكو تعديلات ما محفوظة. تطلع بدون حفظ؟", "اطلع", "ابقى"))) return;
+  project = null; dirty = false; showList();
+}
+
+// ---------- الإعدادات ----------
+function showSettings() {
+  if (project && dirty) { toast("احفظ تعديلاتك أول."); return; }
+  project = null; setHeader("الإعدادات", showList);
+  const key = h("input", { class: "ltr", type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "sk-ant-...", value: settings.key });
+  const model = h("input", { class: "ltr", autocapitalize: "off", spellcheck: "false", value: settings.model });
+  const fileIn = h("input", { type: "file", accept: "application/json,.json", class: "hidden", onchange: importBackup });
+  app.replaceChildren(
+    h("div", { class: "card" },
+      h("h3", {}, "مفتاح Claude API"),
+      h("p", { class: "muted" }, "المفتاح يبقى محفوظ بهذا المتصفح بس، وما يروح لأي مكان غير Claude. إذا تركته فاضي يشتغل البرنامج بالوضع التجريبي."),
+      key,
+      h("label", {}, "الموديل"), model,
+      h("p", { class: "muted" }, "الافتراضي: ", h("bdi", {}, DEFAULT_MODEL), ". الموديل ", h("bdi", {}, "claude-opus-5-5"), " أقوى بالكتابة بس أغلى."),
+      h("div", { class: "row", style: "margin-top:12px" },
+        h("button", { class: "primary", onclick: async () => {
+          storeSet("anthropic_key", key.value.trim()); storeSet("claude_model", model.value.trim() || DEFAULT_MODEL);
+          updateBadge();
+          if (settings.mock) { toast("انحفظ. البرنامج بالوضع التجريبي.", true); return; }
+          try { busy("جاي أجرب الاتصال بـ Claude…"); await callClaude("Reply with: ok", "ping", "ping", 20); busy(""); toast("الاتصال شغال ✓", true); }
+          catch (e) { busy(""); toast(e.message); }
+        } }, "حفظ وتجربة"),
+        h("button", { class: "danger auto", onclick: async () => {
+          if (await ask("تمسح المفتاح من هذا الجهاز؟", "امسح", "لا")) { storeSet("anthropic_key", ""); key.value = ""; updateBadge(); toast("انمسح", true); }
+        } }, "مسح المفتاح"))),
+    h("div", { class: "card" },
+      h("h3", {}, "النسخ الاحتياطي"),
+      h("p", { class: "muted" }, "مشاريعك محفوظة داخل هذا المتصفح بس. نزّل نسخة احتياطية كل فترة، وتگدر ترجعها هنا أو على جهاز ثاني."),
+      h("div", { class: "row" },
+        h("button", { onclick: exportAll }, "نزّل كل المشاريع"),
+        h("button", { onclick: () => fileIn.click() }, "رجّع نسخة")), fileIn),
+    db.isMemoryOnly() ? h("div", { class: "card note" }, h("p", {}, "⚠︎ المتصفح ما سامح بالحفظ (يمكن وضع التصفح الخاص). المشاريع راح تنمسح إذا سديت الصفحة.")) : ""
+  );
+}
+
+function downloadJSON(obj, name) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+async function exportAll() {
+  const all = await store.list();
+  const d = new Date();
+  downloadJSON({ app: "shorts-studio", version: 1, projects: all }, `shorts-backup-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}.json`);
+}
+async function importBackup(e) {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const list = Array.isArray(data.projects) ? data.projects : (data.id ? [data] : []);
+    if (!list.length) throw new Error();
+    let n = 0;
+    for (const p of list) if (p && p.id && Array.isArray(p.scenes)) { await db.put(p); n++; }
+    toast(`رجعت ${n} مشروع ✓`, true);
+  } catch { toast("هذا الملف مو نسخة احتياطية من البرنامج."); }
+}
+
+// ---------- قائمة المشاريع ----------
+async function showList() {
+  project = null; setHeader("استوديو الشورتس");
+  const items = await store.list();
+  const nodes = [h("button", { class: "primary wide", onclick: showNew }, "+ قصة أو إعلان جديد")];
+  if (settings.mock) nodes.push(h("div", { class: "card note" },
+    h("p", {}, "إنت بالوضع التجريبي: البرنامج يطلع سيناريو ثابت حتى تتعلم الواجهة ببلاش."),
+    h("button", { class: "small", onclick: showSettings }, "حط مفتاح Claude من الإعدادات")));
+  if (items.length) {
+    nodes.push(h("h2", {}, "مشاريعك"));
+    for (const p of items) nodes.push(h("button", { class: "card list-item", onclick: () => openProject(p.id) },
+      h("div", { class: "t" }, p.title || (p.idea || "").slice(0, 40) || "بدون عنوان"),
+      h("div", { class: "muted" }, (KINDS[p.kind] || "") + " · " + (DIALECT_LABELS[p.dialect] || "") + (p.scenes && p.scenes.length ? "" : " · بدون سيناريو"))));
+  } else nodes.push(h("p", { class: "muted", style: "text-align:center;margin-top:30px" }, "ماكو مشاريع بعد. ابدي بأول وحدة."));
+  app.replaceChildren(...nodes);
+}
+
+// ---------- مشروع جديد ----------
+function chips(options, current, onPick) {
+  const wrap = h("div", { class: "chips" });
+  const render = (val) => wrap.replaceChildren(...Object.entries(options).map(([k, label]) =>
+    h("button", { type: "button", class: "chip" + (k === val ? " on" : ""), onclick: () => { onPick(k); render(k); } }, label)));
+  render(current); return wrap;
+}
+function showNew() {
+  setHeader("مشروع جديد", showList);
+  const f = { kind: "drama", dialect: "iraqi", duration_sec: 60, idea: "", notes: "", previous_summary: "" };
+  const ideaLabel = h("label", {});
+  const idea = h("textarea", { rows: 6, oninput: (e) => (f.idea = e.target.value) });
+  const prevWrap = h("div", {}, h("label", {}, "ملخص الحلقات السابقة (اختياري)"),
+    h("textarea", { rows: 3, placeholder: "إذا هاي مو أول حلقة، اكتب شنو صار قبل", oninput: (e) => (f.previous_summary = e.target.value) }));
+  const setKind = (k) => {
+    f.kind = k;
+    ideaLabel.textContent = k === "ad" ? "معلومات الإعلان" : "الفكرة أو القصة";
+    idea.placeholder = k === "ad" ? "اسم المحل، شنو يبيع، العرض، العنوان، رقم التليفون أو الموقع…" : "مثلاً: بنت تلگه رسالة غريبة بتليفون أبوها المتوفي…";
+    prevWrap.classList.toggle("hidden", k === "ad");
+  };
+  setKind("drama");
+  app.replaceChildren(h("div", { class: "card" },
+    h("label", {}, "النوع"), chips(KINDS, f.kind, setKind),
+    h("label", {}, "اللهجة"), chips(DIALECT_LABELS, f.dialect, (k) => (f.dialect = k)),
+    h("label", {}, "المدة التقريبية"), chips({ 30: "30 ثانية", 60: "دقيقة", 90: "دقيقة ونص" }, "60", (k) => (f.duration_sec = Number(k))),
+    ideaLabel, idea,
+    h("label", {}, "ملاحظاتك (اختياري)"),
+    h("textarea", { rows: 3, placeholder: "أسماء وأعمار الشخصيات، الأسلوب، أشياء لازم تصير…", oninput: (e) => (f.notes = e.target.value) }),
+    prevWrap,
+    h("button", { class: "primary wide", style: "margin-top:16px", onclick: async () => {
+      if (f.idea.trim().length < 5) return toast("اكتب الفكرة أول.");
+      let p;
+      try {
+        p = await store.create(f);
+        busy("Claude جاي يكتب السيناريو…\nممكن ياخذ دقيقة أو دقيقتين.\nلا تسد الصفحة ولا تطلع منها.");
+        project = await generateScript(p); dirty = false; busy(""); renderProject();
+      } catch (e) {
+        busy(""); toast(e.message);
+        if (p) { project = p; dirty = false; renderProject(); } else showList();
+      }
+    } }, "اكتب السيناريو")));
+}
+
+// ---------- محرر المشروع ----------
+async function openProject(id) {
+  try { project = await store.get(id); dirty = false; renderProject(); } catch (e) { toast(e.message); }
+}
+async function save(quiet = false) {
+  if (!project) return;
+  try { await store.save(project); dirty = false; $("saveStatus").textContent = "محفوظ ✓"; if (!quiet) toast("انحفظ", true); }
+  catch (e) { toast(e.message); throw e; }
+}
+async function withAI(msg, fn) {
+  try {
+    if (dirty) await save(true);
+    busy(msg + "\nلا تسد الصفحة ولا تطلع منها.");
+    project = await fn(project);
+    dirty = false; busy(""); renderProject();
+  } catch (e) {
+    busy(""); toast(e.message);
+    try { project = await store.get(project.id); renderProject(); } catch {}
+  }
+}
+function regenBox(label, onGo) {
+  const box = h("div", { class: "regen hidden" });
+  const inp = h("input", { placeholder: "شنو تريد يتغير؟ (اختياري) مثلاً: خلي الحوار أقوى" });
+  box.append(inp, h("button", { class: "primary small wide", style: "margin-top:6px", onclick: () => onGo(inp.value.trim()) }, "نفذ"));
+  const btn = h("button", { class: "small", onclick: () => { box.classList.toggle("hidden"); if (!box.classList.contains("hidden")) inp.focus(); } }, label);
+  return [btn, box];
+}
+
+function renderProject() {
+  setHeader(project.title || "مشروع", leaveProject);
+  $("saveStatus").textContent = dirty ? "أكو تعديلات ما محفوظة" : "محفوظ ✓";
+  const nodes = [];
+  const genAll = () => withAI("Claude جاي يكتب السيناريو…", generateScript);
+
+  if (!project.scenes.length) {
+    nodes.push(h("div", { class: "card" },
+      h("p", {}, "هذا المشروع بعده ما عنده سيناريو."),
+      h("label", {}, "الفكرة"), bindText(project, "idea", { rows: 4 }),
+      h("button", { class: "primary wide", style: "margin-top:12px", onclick: genAll }, "اكتب السيناريو"),
+      h("button", { class: "small danger", style: "margin-top:10px", onclick: delProject }, "حذف المشروع")));
+    app.replaceChildren(...nodes); return;
+  }
+
+  nodes.push(h("div", { class: "card" },
+    h("div", { class: "muted" }, `${KINDS[project.kind] || ""} · ${DIALECT_LABELS[project.dialect] || ""} · المدة: ${fmtSec(totalDuration())}`),
+    h("label", {}, "العنوان"), bindText(project, "title", {}, false),
+    h("label", {}, "الفكرة بسطر"), bindText(project, "logline", { rows: 2 }),
+    h("label", {}, "جو الموسيقى"), bindText(project, "music_mood", {}, false),
+    h("details", {}, h("summary", {}, "فكرتك الأصلية وملاحظاتك"),
+      h("label", {}, "الفكرة"), bindText(project, "idea", { rows: 4 }),
+      h("label", {}, "الملاحظات"), bindText(project, "notes", { rows: 3 }),
+      project.kind !== "ad" ? [h("label", {}, "ملخص الحلقات السابقة"), bindText(project, "previous_summary", { rows: 3 })] : null),
+    h("div", { class: "row", style: "margin-top:10px" },
+      h("button", { class: "small danger", onclick: async () => { if (await ask("تعيد كتابة السيناريو كله؟ التعديلات الحالية تروح.", "إي، أعد", "لا")) genAll(); } }, "إعادة كتابة الكل"),
+      h("button", { class: "small danger auto", onclick: delProject }, "حذف المشروع"))));
+
+  nodes.push(h("h2", {}, "الشخصيات"));
+  project.characters.forEach((c, i) => nodes.push(h("div", { class: "card" },
+    h("div", { class: "row" }, bindText(c, "name", { placeholder: "الاسم" }, false),
+      h("button", { class: "small danger auto", onclick: async () => { if (await ask(`تحذف ${c.name || "الشخصية"}؟`, "احذف", "لا")) { project.characters.splice(i, 1); markDirty(); renderProject(); } } }, "حذف")),
+    h("label", {}, "الدور"), bindText(c, "role", {}, false),
+    h("label", {}, "الشكل (بالإنگليزي حتى تفهمه موديلات الصور)"), bindText(c, "visual_description_en", { class: "ltr", rows: 3 }),
+    h("label", {}, "ملاحظات الصوت"), bindText(c, "voice_notes", {}, false))));
+  nodes.push(h("button", { class: "small", onclick: () => { project.characters.push({ id: newId(), name: "", role: "", visual_description_en: "", voice_notes: "" }); markDirty(); renderProject(); } }, "+ شخصية"));
+
+  project.scenes.forEach((s, si) => nodes.push(renderScene(s, si)));
+  app.replaceChildren(...nodes);
+}
+async function delProject() {
+  if (!(await ask("تحذف المشروع كله؟ ما يرجع.", "احذف", "لا"))) return;
+  await store.del(project.id); project = null; dirty = false; toast("انحذف", true); showList();
+}
+
+function renderScene(s, si) {
+  const [regenBtn, box] = regenBox("إعادة كتابة المشهد", (ins) => withAI("Claude جاي يعيد كتابة المشهد…", (p) => regenerateScene(p, s.id, ins)));
+  const dur = s.shots.reduce((a, b) => a + Number(b.duration_sec || 0), 0);
+  return h("div", {},
+    h("h2", {}, `المشهد ${si + 1}: ${s.title}`),
+    h("div", { class: "card" },
+      h("div", { class: "muted" }, `${s.shots.length} لقطات · ${fmtSec(dur)}`),
+      h("label", {}, "عنوان المشهد"), bindText(s, "title", {}, false),
+      h("div", { class: "row" },
+        h("div", {}, h("label", {}, "المكان"), bindText(s, "location", {}, false)),
+        h("div", {}, h("label", {}, "الوقت"), bindText(s, "time_of_day", {}, false))),
+      h("label", {}, "ملخص"), bindText(s, "summary", { rows: 2 }),
+      h("div", { class: "row", style: "margin-top:10px" }, regenBtn,
+        h("button", { class: "small danger auto", onclick: async () => { if (await ask("تحذف المشهد كله؟", "احذف", "لا")) { project.scenes.splice(si, 1); markDirty(); renderProject(); } } }, "حذف المشهد")),
+      box,
+      ...s.shots.map((sh, i) => renderShot(s, sh, i)),
+      h("button", { class: "small", style: "margin-top:6px", onclick: () => {
+        s.shots.push({ id: newId(), duration_sec: 4, camera: "", visual_prompt_en: "", characters: [], dialogue: [], narration: "", on_screen_text: "", sfx: "", animate: false });
+        markDirty(); renderProject(); } }, "+ لقطة")));
+}
+
+function renderShot(scene, sh, i) {
+  const names = project.characters.map((c) => c.name).filter(Boolean);
+  const dlWrap = h("div", {});
+  const drawDialogue = () => dlWrap.replaceChildren(...sh.dialogue.map((d, di) => {
+    const opts = [...new Set([...names, d.character].filter(Boolean))];
+    return h("div", { class: "dl" },
+      h("select", { onchange: (e) => { d.character = e.target.value; markDirty(); } }, ...opts.map((n) => h("option", { value: n, selected: n === d.character }, n))),
+      h("button", { class: "small danger", "aria-label": "حذف السطر", onclick: () => { sh.dialogue.splice(di, 1); markDirty(); drawDialogue(); } }, "×"),
+      bindText(d, "line", { rows: 2 }));
+  }));
+  drawDialogue();
+  const move = (delta) => {
+    const j = i + delta; if (j < 0 || j >= scene.shots.length) return;
+    [scene.shots[i], scene.shots[j]] = [scene.shots[j], scene.shots[i]]; markDirty(); renderProject();
+  };
+  const [regenBtn, box] = regenBox("إعادة توليد", (ins) => withAI("Claude جاي يعيد كتابة اللقطة…", (p) => regenerateShot(p, scene.id, sh.id, ins)));
+  return h("div", { class: "card sub" },
+    h("div", { class: "shot-head" },
+      h("span", { class: "n" }, i + 1),
+      h("span", { class: "meta" }, `${sh.camera || "لقطة"} · ${fmtSec(sh.duration_sec)}`),
+      sh.animate ? h("span", { class: "anim" }, "تتحرك") : null),
+    h("label", {}, "الحوار"), dlWrap,
+    h("button", { class: "small", onclick: () => { sh.dialogue.push({ character: names[0] || "", line: "" }); markDirty(); drawDialogue(); } }, "+ سطر حوار"),
+    h("label", {}, "صوت الراوي"), bindText(sh, "narration", { rows: 2 }),
+    h("details", {}, h("summary", {}, "تفاصيل اللقطة"),
+      h("div", { class: "row" },
+        h("div", {}, h("label", {}, "المدة (ثانية)"),
+          h("input", { type: "number", min: 1, max: 10, step: 0.5, inputmode: "decimal", value: sh.duration_sec,
+            oninput: (e) => { sh.duration_sec = Number(e.target.value) || 1; markDirty(); } })),
+        h("div", {}, h("label", {}, "نوع اللقطة"), bindText(sh, "camera", { class: "ltr" }, false))),
+      h("label", {}, "وصف الصورة (بالإنگليزي)"), bindText(sh, "visual_prompt_en", { class: "ltr", rows: 4 }),
+      h("label", {}, "كتابة على الشاشة"), bindText(sh, "on_screen_text", {}, false),
+      h("label", {}, "مؤثرات صوتية"), bindText(sh, "sfx", {}, false),
+      h("label", { style: "display:flex;gap:8px;align-items:center;color:var(--text)" },
+        h("input", { type: "checkbox", style: "width:22px;height:22px", checked: sh.animate, onchange: (e) => { sh.animate = e.target.checked; markDirty(); } }),
+        "تتحرك كفيديو (أغلى)")),
+    h("div", { class: "row", style: "margin-top:8px" }, regenBtn,
+      h("button", { class: "small auto", "aria-label": "لفوق", onclick: () => move(-1) }, "↑"),
+      h("button", { class: "small auto", "aria-label": "لجوه", onclick: () => move(1) }, "↓"),
+      h("button", { class: "small danger auto", onclick: async () => { if (await ask("تحذف اللقطة؟", "احذف", "لا")) { scene.shots.splice(i, 1); markDirty(); renderProject(); } } }, "حذف")),
+    box);
+}
+
+$("saveBtn").onclick = () => save();
+$("exportBtn").onclick = () => project && downloadJSON(project, (project.title || "script").replace(/[\\/:*?"<>|]/g, "") + ".json");
+$("settingsBtn").onclick = showSettings;
+
+// ---------- البداية ----------
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+showList().catch((e) => app.replaceChildren(h("p", {}, "صار خطأ بالتحميل: " + e.message)));
+}
+</script>
+</body>
+</html>
