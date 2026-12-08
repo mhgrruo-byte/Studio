@@ -80,7 +80,17 @@
   .toast.ok { background: #1d6b46; }
   .hidden { display: none !important; }
   .regen { margin-top: 8px; }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+  .voice-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .rec { position: fixed; inset: 0; z-index: 22; background: #0d0d12; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; }
+  .rec .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; transform: scale(.8); } }
+  .rec .time { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; line-height: 1; }
+  .rec .preview { max-width: 640px; width: 100%; max-height: 32vh; overflow: auto; background: var(--card); border-radius: 12px;
+    padding: 12px; text-align: right; color: var(--muted); font-size: 15px; white-space: pre-wrap; }
+  .rec .stop { width: 120px; height: 120px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 20px; font-weight: 700; }
+  .rec .tip { color: var(--muted); font-size: 14px; max-width: 520px; }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } .rec .dot { animation: none; } }
 </style>
 </head>
 <body>
@@ -175,7 +185,9 @@ function systemPrompt(p) {
   return [BASE_RULES, KIND_RULES[p.kind] || KIND_RULES.drama, "Dialect: " + (DIALECTS[p.dialect] || DIALECTS.iraqi).instruction].join("\n\n");
 }
 function scriptUserPrompt(p) {
-  const parts = [`Target total duration: about ${p.duration_sec || 60} seconds.`, `The idea:\n${(p.idea || "").trim()}`];
+  const parts = [`Target total duration: about ${p.duration_sec || 60} seconds.`,
+    "Note: the idea and notes may be a raw spoken transcript (dialect, repetitions, filler, speech-recognition mistakes). Understand the writer's intent and keep every story detail they gave.",
+    `The idea:\n${(p.idea || "").trim()}`];
   if ((p.notes || "").trim()) parts.push(`Writer's notes (characters, style, must-haves):\n${p.notes.trim()}`);
   if ((p.previous_summary || "").trim()) parts.push(`Summary of previous episodes (keep continuity):\n${p.previous_summary.trim()}`);
   parts.push("Return JSON exactly in this shape:\n" + SCRIPT_SCHEMA);
@@ -258,6 +270,8 @@ const settings = {
   get key() { return storeGet("anthropic_key"); },
   get model() { return storeGet("claude_model") || DEFAULT_MODEL; },
   get mock() { return !this.key; },
+  get falKey() { return storeGet("fal_key"); },
+  get stt() { return storeGet("stt_engine") || "elevenlabs"; },
 };
 
 function friendlyError(status, body) {
@@ -321,6 +335,7 @@ async function mockReply(task) {
   if (task === "scene") return J({ ...MOCK.scenes[0], title: MOCK.scenes[0].title + " (نسخة جديدة)" });
   if (task === "shot") return "```json\n" + J({ ...MOCK.scenes[0].shots[1], dialogue: [{ character: "سارة", line: "هاي مو أول مرة يصير هيچ… أكو شي غلط." }] }) + "\n```";
   if (task === "ping") return "ok";
+  if (task === "tidy") return "الفكرة (ترتيب تجريبي):\nهنا Claude يرتب كلامك المحكي ويشيل التكرار، وما يضيع أي تفصيل.\n\nالشخصيات:\n- …\n\nالأحداث:\n- …";
   throw new Error(task);
 }
 
@@ -334,29 +349,33 @@ const db = (() => {
   let dbp = null, fallback = null;
   const open = () => dbp || (dbp = new Promise((resolve, reject) => {
     try {
-      const req = indexedDB.open("shorts-studio", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("projects", { keyPath: "id" });
+      const req = indexedDB.open("shorts-studio", 2);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains("projects")) d.createObjectStore("projects", { keyPath: "id" });
+        if (!d.objectStoreNames.contains("audio")) d.createObjectStore("audio", { keyPath: "id" });
+      };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     } catch (e) { reject(e); }
-  }).catch(() => { fallback = new Map(); return null; }));
-  const tx = async (mode, fn) => {
+  }).catch(() => { fallback = { projects: new Map(), audio: new Map() }; return null; }));
+  const tx = async (name, mode, fn) => {
     const d = await open();
-    if (!d) return fn(null);
+    if (!d) return fn(null, fallback[name]);
     return new Promise((resolve, reject) => {
-      const t = d.transaction("projects", mode), st = t.objectStore("projects");
+      const t = d.transaction(name, mode), st = t.objectStore(name);
       const r = fn(st);
       t.oncomplete = () => resolve(r && "result" in r ? r.result : undefined);
       t.onerror = () => reject(t.error || new Error("ما گدرت أحفظ"));
     });
   };
-  return {
-    all: () => tx("readonly", (st) => st ? st.getAll() : { result: [...fallback.values()] }),
-    get: (id) => tx("readonly", (st) => st ? st.get(id) : { result: fallback.get(id) }),
-    put: (p) => tx("readwrite", (st) => st ? st.put(p) : (fallback.set(p.id, p), null)),
-    del: (id) => tx("readwrite", (st) => st ? st.delete(id) : (fallback.delete(id), null)),
-    isMemoryOnly: () => !!fallback,
-  };
+  const api = (name) => ({
+    all: () => tx(name, "readonly", (st, m) => st ? st.getAll() : { result: [...m.values()] }),
+    get: (id) => tx(name, "readonly", (st, m) => st ? st.get(id) : { result: m.get(id) }),
+    put: (v) => tx(name, "readwrite", (st, m) => st ? st.put(v) : (m.set(v.id, v), null)),
+    del: (id) => tx(name, "readwrite", (st, m) => st ? st.delete(id) : (m.delete(id), null)),
+  });
+  return { ...api("projects"), audio: api("audio"), isMemoryOnly: () => !!fallback };
 })();
 
 const store = {
@@ -394,6 +413,204 @@ async function regenerateShot(p, sid, shid, instruction) {
   const text = await callClaude(systemPrompt(p), shotUserPrompt(p, scene, i, instruction), "shot", 2000);
   const s = normShot(parseJSON(text)); s.id = shid; scene.shots[i] = s;
   return store.save(p);
+}
+
+
+// =====================================================================
+// 6.5) التسجيل الصوتي وتحويله لنص (fal.ai)
+// =====================================================================
+const STT_ENGINES = {
+  elevenlabs: { label: "ElevenLabs: أدق للهجات (3 سنت بالدقيقة)", endpoint: "fal-ai/elevenlabs/speech-to-text",
+    input: (url) => ({ audio_url: url, language_code: "ara", diarize: false, tag_audio_events: false }) },
+  whisper: { label: "Whisper: أرخص بهواية، بس أضعف باللهجة", endpoint: "fal-ai/whisper",
+    input: (url) => ({ audio_url: url, task: "transcribe", language: "ar" }) },
+};
+const VOICE = { chunkMs: 3 * 60 * 1000, maxMs: 90 * 60 * 1000 };
+window.__voice = VOICE; // للاختبار
+
+function falError(status, body) {
+  const low = (body || "").toLowerCase();
+  if (status === 401) return "مفتاح fal.ai غلط. راجعه بالإعدادات ⚙︎";
+  if (status === 403 || low.includes("balance") || low.includes("locked")) return "رصيد fal.ai خلص أو الحساب موقوف. اشحن من fal.ai";
+  if (status === 429) return "طلبات هواية على fal.ai. انتظر شوية.";
+  return `خطأ من fal.ai (رمز ${status}): ${String(body).slice(0, 200)}`;
+}
+const blobToDataURL = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+
+async function transcribe(blob, index) {
+  if (!settings.falKey) { await new Promise((r) => setTimeout(r, 700)); return `(نص تجريبي للمقطع ${index + 1}: بدون مفتاح fal.ai الصوت ما يتحول لنص حقيقي.)`; }
+  const eng = STT_ENGINES[settings.stt] || STT_ENGINES.elevenlabs;
+  const url = await blobToDataURL(blob);
+  let res;
+  try {
+    res = await fetch("https://fal.run/" + eng.endpoint, {
+      method: "POST",
+      headers: { Authorization: "Key " + settings.falKey, "content-type": "application/json" },
+      body: JSON.stringify(eng.input(url)),
+    });
+  } catch { throw new Error("ما گدرت أتصل بـ fal.ai. تأكد من الإنترنت."); }
+  const body = await res.text();
+  if (!res.ok) throw new Error(falError(res.status, body));
+  return String(JSON.parse(body).text || "").trim();
+}
+
+function pickMime() {
+  for (const m of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"])
+    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch {}
+  return "";
+}
+const mmss = (ms) => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+
+// مسودة الكلام: تبقى محفوظة حتى لو انسدت الصفحة
+const draft = {
+  get: () => storeGet("voice_draft"),
+  add(t) { if (t) storeSet("voice_draft", (this.get() ? this.get() + "\n" : "") + t); },
+  clear: () => storeSet("voice_draft", ""),
+};
+
+// يفتح شاشة التسجيل. onText تنطي كل مقطع نص يخلص بالترتيب.
+async function startVoice(onText) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    toast("هذا المتصفح ما يدعم التسجيل. حدّث الآيباد أو جرب Safari."); return;
+  }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { toast("ما انسمح للمايك. اسمح للبرنامج يستخدم المايكروفون وجرب مرة ثانية."); return; }
+
+  const session = newId(), mime = pickMime(), t0 = Date.now();
+  let idx = 0, rec = null, stopping = false, rotateT = null, wake = null, done = 0, working = false, lastErr = "";
+  const queue = [], failed = [], ready = {}; let nextOut = 0;
+
+  const timeEl = h("div", { class: "time" }, "0:00");
+  const statusEl = h("div", { class: "muted" }, "أسمعك… احچي براحتك.");
+  const previewEl = h("div", { class: "preview" }, "كلامك راح يطلع هنا كل 3 دقايق.");
+  const stopBtn = h("button", { class: "stop", onclick: () => stop("user") }, "خلصت");
+  const panel = h("div", { class: "rec", role: "dialog", "aria-label": "تسجيل صوتي" },
+    h("div", { class: "row", style: "flex:0;gap:10px" }, h("span", { class: "dot auto" }), h("strong", { class: "auto" }, "جاي أسجل")),
+    timeEl, statusEl, previewEl, stopBtn,
+    h("div", { class: "tip" }, "خلي الشاشة مفتوحة ولا تطلع من البرنامج. كلامك ينحفظ ويتحول لنص كل 3 دقايق، فحتى لو صار شي ما يضيع غير آخر مقطع."),
+    settings.falKey ? null : h("div", { class: "tip", style: "color:var(--accent)" }, "وضع تجريبي: بدون مفتاح fal.ai يطلع نص تجريبي بدل كلامك."));
+  document.body.append(panel);
+  try { wake = await navigator.wakeLock.request("screen"); } catch {}
+  const tick = setInterval(() => {
+    const el = Date.now() - t0; timeEl.textContent = mmss(el);
+    if (el >= VOICE.maxMs) stop("max");
+  }, 500);
+
+  const shown = [];
+  const out = (text) => { if (!text) return; shown.push(text); draft.add(text); onText(text); previewEl.textContent = shown.join("\n").slice(-1200); previewEl.scrollTop = 1e9; };
+  const flush = () => { while (nextOut in ready) { out(ready[nextOut]); delete ready[nextOut]; nextOut++; } };
+  const renderStatus = () => {
+    const wait = queue.length + (working ? 0 : 0);
+    let t = stopping ? "جاي أكمل تحويل آخر المقاطع…" : "أسمعك… احچي براحتك.";
+    t += ` · مقاطع تحولت: ${done}` + (wait ? ` · بالطريق: ${wait}` : "");
+    if (failed.length) t += ` · ما تحولت: ${failed.length}`;
+    statusEl.textContent = t + (lastErr ? "\n" + lastErr : "");
+  };
+
+  async function work() {
+    if (working) return; working = true;
+    while (queue.length) {
+      const it = queue[0];
+      try {
+        ready[it.index] = await transcribe(it.blob, it.index);
+        queue.shift(); done++; lastErr = "";
+        db.audio.del(it.id).catch(() => {});
+        flush();
+      } catch (e) {
+        it.tries = (it.tries || 0) + 1; lastErr = e.message;
+        if (it.tries >= 3) { queue.shift(); failed.push(it); ready[it.index] = ""; flush(); }
+        else await new Promise((r) => setTimeout(r, 1500 * it.tries));
+      }
+      renderStatus();
+    }
+    working = false;
+    if (stopping) finish();
+  }
+
+  function startChunk() {
+    const my = idx++, parts = [];
+    let r;
+    try { r = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48000 } : undefined); }
+    catch { r = new MediaRecorder(stream); }
+    rec = r;
+    r.onerror = () => stop("lost");
+    r.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+    r.onstop = async () => {
+      const blob = new Blob(parts, { type: r.mimeType || mime || "audio/mp4" });
+      if (blob.size > 2000) {
+        const item = { id: session + "-" + my, session, index: my, blob, created: Date.now() };
+        try { await db.audio.put(item); } catch {}
+        queue.push(item); renderStatus(); work();
+      } else { ready[my] = ""; flush(); }
+      if (!stopping) startChunk(); else if (!queue.length && !working) finish();
+    };
+    r.start();
+    clearTimeout(rotateT);
+    rotateT = setTimeout(() => { if (r.state === "recording") r.stop(); }, VOICE.chunkMs);
+  }
+
+  let finished = false;
+  function stop(why) {
+    if (stopping) return; stopping = true;
+    clearTimeout(rotateT); clearInterval(tick);
+    stopBtn.disabled = true; stopBtn.textContent = "لحظة…";
+    panel.querySelector(".dot").style.animation = "none";
+    if (why === "lost") lastErr = "التسجيل وقف لأن البرنامج طلع للخلفية أو انقطع المايك. اللي سجلته محفوظ.";
+    if (why === "max") lastErr = "وصلت ساعة ونص، وقفت التسجيل.";
+    renderStatus();
+    if (rec && rec.state === "recording") rec.stop(); else if (!queue.length && !working) finish();
+  }
+  function finish() {
+    if (finished) return; finished = true;
+    stream.getTracks().forEach((t) => t.stop());
+    try { wake && wake.release(); } catch {}
+    const close = () => { panel.remove(); toast(shown.length ? "كلامك انضاف ✓" : "ما انضاف كلام.", !!shown.length); };
+    if (failed.length) {
+      panel.replaceChildren(h("div", { class: "box card", style: "max-width:420px" },
+        h("p", {}, `${failed.length} مقطع ما تحول لنص (${lastErr}).`),
+        h("p", { class: "muted" }, "الصوت محفوظ بالجهاز. تگدر تحوله بعدين من الصفحة الرئيسية."),
+        h("button", { class: "primary wide", onclick: close }, "تمام")));
+    } else { db.audio.all().then((a) => a.filter((x) => x.session === session).forEach((x) => db.audio.del(x.id))).catch(() => {}); close(); }
+  }
+
+  stream.getTracks().forEach((t) => t.addEventListener("ended", () => stop("lost")));
+  renderStatus();
+  startChunk();
+}
+
+// تحويل المقاطع اللي ما تحولت (مثلاً انقطع النت)
+async function retryPendingAudio() {
+  const items = ((await db.audio.all()) || []).sort((a, b) => a.created - b.created);
+  let n = 0;
+  for (const it of items) {
+    busy(`جاي أحول المقطع ${n + 1} من ${items.length}…`);
+    try { draft.add(await transcribe(it.blob, it.index)); await db.audio.del(it.id); n++; }
+    catch (e) { busy(""); toast(e.message); return; }
+  }
+  busy(""); toast(`تحولت ${n} مقاطع. تلگاها بمشروع جديد.`, true); showList();
+}
+
+// زر المايك + زر الترتيب تحت أي خانة نص
+function voiceTools(ta, { tidy = false, dialect = () => "iraqi" } = {}) {
+  const set = (v) => { ta.value = v; ta.dispatchEvent(new Event("input")); };
+  let undo = null;
+  const undoBtn = h("button", { type: "button", class: "small hidden", onclick: () => { if (undo !== null) { set(undo); undo = null; undoBtn.classList.add("hidden"); } } }, "رجّع كلامي الأصلي");
+  return h("div", { class: "voice-row" },
+    h("button", { type: "button", class: "small", onclick: () => startVoice((t) => set((ta.value.trim() ? ta.value.trim() + "\n" : "") + t)) }, "🎙 احچي بدل ما تكتب"),
+    tidy ? h("button", { type: "button", class: "small", onclick: async () => {
+      const text = ta.value.trim();
+      if (text.length < 30) return toast("اكتب أو احچي شوية كلام أول.");
+      try {
+        busy("Claude جاي يرتب كلامك…");
+        const out = await callClaude(
+          "You turn a writer's raw spoken transcript (Arabic, often dialect, with repetition, filler and speech-recognition mistakes) into a clear written story brief. Keep EVERY detail, name, event, line idea and wish they mention. Remove repetition and filler, fix obvious recognition mistakes, never invent new story content. Write in the same dialect the writer used (" + (DIALECTS[dialect()] || DIALECTS.iraqi).label + "). Plain text with short sections: الفكرة، الشخصيات، الأحداث بالترتيب، ملاحظات الأسلوب. No markdown symbols.",
+          text, "tidy", 8000);
+        undo = ta.value; set(out.trim()); undoBtn.classList.remove("hidden"); busy("");
+      } catch (e) { busy(""); toast(e.message); }
+    } }, "✨ رتّب الكلام") : null,
+    undoBtn);
 }
 
 // للاختبار فقط
@@ -488,6 +705,7 @@ function showSettings() {
         h("button", { class: "danger auto", onclick: async () => {
           if (await ask("تمسح المفتاح من هذا الجهاز؟", "امسح", "لا")) { storeSet("anthropic_key", ""); key.value = ""; updateBadge(); toast("انمسح", true); }
         } }, "مسح المفتاح"))),
+    falCard(),
     h("div", { class: "card" },
       h("h3", {}, "النسخ الاحتياطي"),
       h("p", { class: "muted" }, "مشاريعك محفوظة داخل هذا المتصفح بس. نزّل نسخة احتياطية كل فترة، وتگدر ترجعها هنا أو على جهاز ثاني."),
@@ -498,6 +716,18 @@ function showSettings() {
   );
 }
 
+function falCard() {
+  const key = h("input", { class: "ltr", type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "fal key", value: settings.falKey });
+  const eng = h("select", {}, ...Object.entries(STT_ENGINES).map(([k, v]) => h("option", { value: k, selected: k === settings.stt }, v.label)));
+  return h("div", { class: "card" },
+    h("h3", {}, "مفتاح fal.ai (للصوت وبعدين للصور)"),
+    h("p", { class: "muted" }, "نحتاجه حتى نحول كلامك المسجل لنص. بدونه زر المايك يشتغل بس يطلع نص تجريبي."),
+    key,
+    h("label", {}, "طريقة تحويل الصوت لنص"), eng,
+    h("button", { class: "primary", style: "margin-top:12px", onclick: () => {
+      storeSet("fal_key", key.value.trim()); storeSet("stt_engine", eng.value); toast("انحفظ ✓", true);
+    } }, "حفظ"));
+}
 function downloadJSON(obj, name) {
   const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
   const a = h("a", { href: URL.createObjectURL(blob), download: name });
@@ -530,6 +760,15 @@ async function showList() {
   if (settings.mock) nodes.push(h("div", { class: "card note" },
     h("p", {}, "إنت بالوضع التجريبي: البرنامج يطلع سيناريو ثابت حتى تتعلم الواجهة ببلاش."),
     h("button", { class: "small", onclick: showSettings }, "حط مفتاح Claude من الإعدادات")));
+  const pendingAudio = ((await db.audio.all().catch(() => [])) || []).length;
+  if (pendingAudio) nodes.push(h("div", { class: "card note" },
+    h("p", {}, `عندك ${pendingAudio} مقطع صوت مسجل ما تحول لنص (يمكن انقطع النت).`),
+    h("button", { class: "small", onclick: retryPendingAudio }, "حوّلها هسه")));
+  if (draft.get()) nodes.push(h("div", { class: "card note" },
+    h("p", {}, "عندك كلام محچي محفوظ ما استخدمته بمشروع."),
+    h("div", { class: "row" },
+      h("button", { class: "small primary", onclick: () => showNew(draft.get()) }, "سوي منه مشروع"),
+      h("button", { class: "small danger auto", onclick: async () => { if (await ask("تمسح الكلام المحفوظ؟", "امسح", "لا")) { draft.clear(); showList(); } } }, "امسحه"))));
   if (items.length) {
     nodes.push(h("h2", {}, "مشاريعك"));
     for (const p of items) nodes.push(h("button", { class: "card list-item", onclick: () => openProject(p.id) },
@@ -546,13 +785,14 @@ function chips(options, current, onPick) {
     h("button", { type: "button", class: "chip" + (k === val ? " on" : ""), onclick: () => { onPick(k); render(k); } }, label)));
   render(current); return wrap;
 }
-function showNew() {
+function showNew(prefill = "") {
   setHeader("مشروع جديد", showList);
-  const f = { kind: "drama", dialect: "iraqi", duration_sec: 60, idea: "", notes: "", previous_summary: "" };
+  const f = { kind: "drama", dialect: "iraqi", duration_sec: 60, idea: typeof prefill === "string" ? prefill : "", notes: "", previous_summary: "" };
   const ideaLabel = h("label", {});
-  const idea = h("textarea", { rows: 6, oninput: (e) => (f.idea = e.target.value) });
-  const prevWrap = h("div", {}, h("label", {}, "ملخص الحلقات السابقة (اختياري)"),
-    h("textarea", { rows: 3, placeholder: "إذا هاي مو أول حلقة، اكتب شنو صار قبل", oninput: (e) => (f.previous_summary = e.target.value) }));
+  const idea = h("textarea", { rows: 6, value: f.idea, oninput: (e) => (f.idea = e.target.value) });
+  const notesTa = h("textarea", { rows: 3, placeholder: "أسماء وأعمار الشخصيات، الأسلوب، أشياء لازم تصير…", oninput: (e) => (f.notes = e.target.value) });
+  const prevTa = h("textarea", { rows: 3, placeholder: "إذا هاي مو أول حلقة، اكتب شنو صار قبل", oninput: (e) => (f.previous_summary = e.target.value) });
+  const prevWrap = h("div", {}, h("label", {}, "ملخص الحلقات السابقة (اختياري)"), prevTa, voiceTools(prevTa));
   const setKind = (k) => {
     f.kind = k;
     ideaLabel.textContent = k === "ad" ? "معلومات الإعلان" : "الفكرة أو القصة";
@@ -564,15 +804,15 @@ function showNew() {
     h("label", {}, "النوع"), chips(KINDS, f.kind, setKind),
     h("label", {}, "اللهجة"), chips(DIALECT_LABELS, f.dialect, (k) => (f.dialect = k)),
     h("label", {}, "المدة التقريبية"), chips({ 30: "30 ثانية", 60: "دقيقة", 90: "دقيقة ونص" }, "60", (k) => (f.duration_sec = Number(k))),
-    ideaLabel, idea,
-    h("label", {}, "ملاحظاتك (اختياري)"),
-    h("textarea", { rows: 3, placeholder: "أسماء وأعمار الشخصيات، الأسلوب، أشياء لازم تصير…", oninput: (e) => (f.notes = e.target.value) }),
+    ideaLabel, idea, voiceTools(idea, { tidy: true, dialect: () => f.dialect }),
+    h("label", {}, "ملاحظاتك (اختياري)"), notesTa, voiceTools(notesTa),
     prevWrap,
     h("button", { class: "primary wide", style: "margin-top:16px", onclick: async () => {
       if (f.idea.trim().length < 5) return toast("اكتب الفكرة أول.");
       let p;
       try {
         p = await store.create(f);
+        draft.clear();
         busy("Claude جاي يكتب السيناريو…\nممكن ياخذ دقيقة أو دقيقتين.\nلا تسد الصفحة ولا تطلع منها.");
         project = await generateScript(p); dirty = false; busy(""); renderProject();
       } catch (e) {
@@ -588,7 +828,7 @@ async function openProject(id) {
 }
 async function save(quiet = false) {
   if (!project) return;
-  try { await store.save(project); dirty = false; $("saveStatus").textContent = "محفوظ ✓"; if (!quiet) toast("انحفظ", true); }
+  try { await store.save(project); dirty = false; draft.clear(); $("saveStatus").textContent = "محفوظ ✓"; if (!quiet) toast("انحفظ", true); }
   catch (e) { toast(e.message); throw e; }
 }
 async function withAI(msg, fn) {
@@ -631,8 +871,8 @@ function renderProject() {
     h("label", {}, "الفكرة بسطر"), bindText(project, "logline", { rows: 2 }),
     h("label", {}, "جو الموسيقى"), bindText(project, "music_mood", {}, false),
     h("details", {}, h("summary", {}, "فكرتك الأصلية وملاحظاتك"),
-      h("label", {}, "الفكرة"), bindText(project, "idea", { rows: 4 }),
-      h("label", {}, "الملاحظات"), bindText(project, "notes", { rows: 3 }),
+      ...withVoice("الفكرة", bindText(project, "idea", { rows: 4 }), true),
+      ...withVoice("الملاحظات", bindText(project, "notes", { rows: 3 })),
       project.kind !== "ad" ? [h("label", {}, "ملخص الحلقات السابقة"), bindText(project, "previous_summary", { rows: 3 })] : null),
     h("div", { class: "row", style: "margin-top:10px" },
       h("button", { class: "small danger", onclick: async () => { if (await ask("تعيد كتابة السيناريو كله؟ التعديلات الحالية تروح.", "إي، أعد", "لا")) genAll(); } }, "إعادة كتابة الكل"),
@@ -649,6 +889,9 @@ function renderProject() {
 
   project.scenes.forEach((s, si) => nodes.push(renderScene(s, si)));
   app.replaceChildren(...nodes);
+}
+function withVoice(label, ta, tidy = false) {
+  return [h("label", {}, label), ta, voiceTools(ta, { tidy, dialect: () => project.dialect })];
 }
 async function delProject() {
   if (!(await ask("تحذف المشروع كله؟ ما يرجع.", "احذف", "لا"))) return;
